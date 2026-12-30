@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>Moje kupony bingo</title>
+<meta name="claude:search" content="A bingo caller tracker in Polish for six 90-ball bingo (housie) tickets. Say, type or tap each called number and it daubs every ticket, shows which number a row is waiting for, and raises a full-screen BINGO alarm with sound when one row is complete. Royal blue page with white paper tickets and red dauber marks.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,500;100,700;115,900&display=swap">
+<style>
+:root{--blue:#1238a8;--deep:#0b2473;--paper:#fff;--ink:#14161f;--red:#e3203f;--yel:#ffe03a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--blue);color:#fff;font:500 16px/1.4 Archivo,Arial,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;padding-bottom:0}
+h1{font-size:32px;line-height:1.05;font-weight:900;font-stretch:115%;margin:0}
+p{margin:0}
+main{display:grid;gap:16px}
+button,input{font:inherit;min-height:44px;border-radius:8px;border:0}
+button{cursor:pointer;touch-action:manipulation;font-weight:700;padding:0 14px;background:var(--deep);color:#fff}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+#mic{background:var(--yel);color:var(--ink);flex:1 1 170px}
+#mic[aria-pressed=true]{background:var(--red);color:#fff}
+form{display:flex;gap:8px;flex:1 1 200px}
+#num{flex:1;width:0;padding:0 12px;background:#fff;color:var(--ink)}
+#msg{min-height:1.4em}
+#last{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-height:44px}
+#last b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--ink)}
+#last b:first-of-type{width:44px;height:44px;background:var(--yel);font-size:20px}
+#tix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.t{background:var(--paper);color:var(--ink);border-radius:6px;overflow:hidden}
+.t h2{margin:0;padding:4px 8px;background:var(--ink);color:#fff;font-size:15px;display:flex;justify-content:space-between}
+.r{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #ccd0dc}
+.r button,.r input{background:none;color:var(--ink);padding:0;border-radius:0;font-weight:700;font-size:17px;text-align:center;width:100%;position:relative;z-index:0}
+.r input{background:#fff8c9;font-size:16px}
+.r .on{background:var(--red);color:#fff}
+.r .need,#board .need{background:var(--yel);color:var(--ink)}
+.r.win{background:var(--yel)}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#board button{padding:0;border-radius:6px}
+#board .on{background:var(--red)}
+#board .off{color:#b9c6f2}
+h2.s{font-size:18px;margin:0 0 8px}
+#win{position:fixed;inset:0;z-index:9;background:var(--yel);color:var(--ink);display:none;place-content:center;justify-items:center;text-align:center;gap:18px;padding:20px}
+#win.show{display:grid}
+#win strong{font-size:clamp(64px,19vw,190px);line-height:1;font-weight:900;font-stretch:115%;color:var(--red)}
+#where{font-size:24px;font-weight:700;white-space:pre-line}
+#win button{font-size:18px;min-height:56px;padding:0 28px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bar,#last,#msg{grid-column:1/-1}.r button,.r input{min-height:50px;font-size:20px}}
+@media(prefers-reduced-motion:no-preference){#win.show strong{animation:p .5s 4 alternate}@keyframes p{to{transform:scale(1.08)}}}
+</style></head><body>
+<header><h1>Bingo: jeden rządek</h1><p id="count"></p></header>
+<main>
+<div class="bar"><button id="mic" aria-pressed="false">Włącz słuchanie</button>
+<form id="f"><input id="num" inputmode="text" autocomplete="off" placeholder="np. 24 63 5" aria-label="Wylosowane liczby"><button>Dodaj</button></form>
+<button id="undo">Cofnij</button><button id="new">Nowa gra</button><button id="edit" aria-pressed="false">Popraw kupony</button></div>
+<p id="msg" role="status">Stuknij wylosowaną liczbę, wpisz ją albo włącz słuchanie.</p>
+<div id="last"></div>
+<section><h2 class="s">Kupony</h2><div id="tix"></div></section>
+<section><h2 class="s">Wylosowane liczby</h2><div id="board"></div></section>
+</main>
+<div id="win" role="alertdialog" aria-modal="true" aria-labelledby="bing"><strong id="bing">BINGO!</strong><p id="where"></p><button id="go">Gram dalej</button></div>
+<script>{
+const $=i=>document.getElementById(i),KEY='bingo-110-120';
+const ids=[110,112,114,116,118,120];
+let T=[[[5,24,42,63,77],[9,27,50,65,85],[14,34,52,71,90]],[[7,19,44,58,80],[8,29,45,67,84],[17,33,54,74,88]],[[2,21,39,60,79],[13,31,47,70,82],[16,37,57,73,87]],[[4,23,41,62,78],[9,27,49,65,83],[18,34,52,75,89]],[[6,25,43,64,76],[8,29,51,67,81],[15,33,54,72,86]],[[1,20,38,59,77],[13,31,46,70,85],[14,37,57,71,90]]];
+let calls=[],hist=[],editing=false,armed=0,ctx;
+const say=t=>$('msg').textContent=t;
+const wins=()=>T.flatMap((t,i)=>t.flatMap((r,j)=>r.every(n=>calls.includes(n))?[i+'-'+j]:[]));
+function draw(){
+  const need=new Set(T.flat().map(r=>r.filter(n=>!calls.includes(n))).filter(m=>m.length===1).flat()),mine=new Set(T.flat(2)),w=wins();
+  $('count').textContent=`Padło ${calls.length} z 90`+(need.size?`. Do bingo wystarczy: ${[...need].sort((a,b)=>a-b).join(', ')}`:'');
+  $('last').innerHTML=calls.length?'<span>Ostatnie</span>'+calls.slice(-7).reverse().map(n=>`<b>${n}</b>`).join(''):'Jeszcze nic nie padło';
+  $('tix').innerHTML=T.map((t,i)=>{const best=Math.min(...t.map(r=>r.filter(n=>!calls.includes(n)).length));return `<div class="t"><h2><span>#${ids[i]}</span><span>${best?'brak '+best:'BINGO'}</span></h2>`+t.map((r,j)=>{const one=r.filter(n=>!calls.includes(n)).length===1;return `<div class="r ${w.includes(i+'-'+j)?'win':''}">`+r.map((n,k)=>editing?`<input id="e-${i}-${j}-${k}" inputmode="numeric" value="${n}" aria-label="Kupon ${ids[i]}, rząd ${j+1}, pole ${k+1}">`:`<button data-n="${n}" aria-pressed="${calls.includes(n)}" class="${calls.includes(n)?'on':one?'need':''}">${n}</button>`).join('')+'</div>'}).join('')+'</div>'}).join('');
+  $('board').innerHTML=Array.from({length:90},(_,i)=>i+1).map(n=>`<button data-n="${n}" aria-pressed="${calls.includes(n)}" class="${calls.includes(n)?'on':need.has(n)?'need':mine.has(n)?'':'off'}">${n}</button>`).join('');
+  $('undo').disabled=!hist.length;
+  try{localStorage.setItem(KEY,JSON.stringify({T,calls,hist}))}catch{}
+  try{window.claude?.hot?.snapshot(()=>({T,calls,hist}))}catch{}
+}
+function sound(){try{ctx??=new AudioContext();ctx.resume();for(let i=0;i<8;i++){const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.22;o.type='square';o.frequency.value=i%2?1175:880;g.gain.value=.25;o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.18)}}catch{}navigator.vibrate?.([400,150,400,150,800])}
+function set(next){const before=wins();hist.push(calls);if(hist.length>120)hist.shift();calls=next;draw();
+  const fresh=wins().filter(x=>!before.includes(x));
+  if(fresh.length){$('where').textContent=fresh.map(x=>{const[i,j]=x.split('-');return `Kupon #${ids[i]}, rząd ${+j+1}: ${T[i][j].join(', ')}`}).join('\n');$('win').classList.add('show');$('go').focus();sound()}}
+function add(ns){const f=[...new Set(ns)].filter(n=>!calls.includes(n));if(f.length)set([...calls,...f]);return f}
+const W={jeden:1,dwa:2,trzy:3,cztery:4,piec:5,szesc:6,siedem:7,osiem:8,dziewiec:9,dziesiec:10,jedenascie:11,dwanascie:12,trzynascie:13,czternascie:14,pietnascie:15,szesnascie:16,siedemnascie:17,osiemnascie:18,dziewietnascie:19,dwadziescia:20,trzydziesci:30,czterdziesci:40,piecdziesiat:50,szescdziesiat:60,siedemdziesiat:70,osiemdziesiat:80,dziewiecdziesiat:90};
+function parse(s){const out=[];let tens=0;const flush=()=>{if(tens)out.push(tens);tens=0};
+  for(const w of s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/\d+|[a-z]+/g)||[]){
+    if(/^\d/.test(w)){flush();if(w.length>2&&w.length%2===0)out.push(...w.match(/../g).map(Number));else out.push(+w)}
+    else{const v=W[w];if(!v){flush();continue}if(v>=20){flush();tens=v}else if(tens&&v<10){out.push(tens+v);tens=0}else{flush();out.push(v)}}}
+  flush();return out.filter(n=>n>=1&&n<=90)}
+window.bingoParse=parse;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const n=+b.dataset.n,inB=!!b.closest('#board');calls.includes(n)?(set(calls.filter(x=>x!==n)),say(`Odznaczono ${n}.`)):(add([n]),say(`Zaznaczono ${n}.`));if(!$('win').classList.contains('show'))document.querySelector(`${inB?'#board':'#tix'} [data-n="${n}"]`)?.focus({preventScroll:true})});
+document.addEventListener('pointerdown',()=>{try{ctx??=new AudioContext();ctx.resume()}catch{}});
+$('f').onsubmit=e=>{e.preventDefault();const p=parse($('num').value);if(!p.length)return say('Wpisz liczby od 1 do 90.');const f=add(p);say(f.length?`Dodano: ${f.join(', ')}.`:'Te liczby już padły.');$('num').value=''};
+$('undo').onclick=()=>{if(hist.length){calls=hist.pop();draw();say('Cofnięto ostatnią zmianę.')}};
+$('new').onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();$('new').textContent='Na pewno?';setTimeout(()=>$('new').textContent='Nowa gra',4000);return}armed=0;$('new').textContent='Nowa gra';set([]);say('Nowa gra. „Cofnij” przywróci poprzednią.')};
+$('edit').onclick=()=>{if(editing){const N=T.map((t,i)=>t.map((r,j)=>r.map((_,k)=>+$(`e-${i}-${j}-${k}`).value)));const bad=N.flat(2).find(n=>!Number.isInteger(n)||n<1||n>90);if(bad!==undefined)return say('Każde pole musi mieć liczbę od 1 do 90.');const old=calls;calls=[];T=N;editing=false;calls=old;say('Kupony zapisane.')}else{editing=true;say('Popraw liczby na kuponach i naciśnij „Zapisz kupony”.')}
+  $('edit').textContent=editing?'Zapisz kupony':'Popraw kupony';$('edit').setAttribute('aria-pressed',editing);draw()};
+$('go').onclick=()=>$('win').classList.remove('show');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,want=false;
+const mic=()=>{$('mic').setAttribute('aria-pressed',want);$('mic').textContent=want?'Słucham. Zatrzymaj':'Włącz słuchanie'};
+if(!SR)$('mic').hidden=true;else $('mic').onclick=()=>{
+  if(want){want=false;rec.stop();mic();return say('Słuchanie wyłączone.')}
+  want=true;mic();say('Słucham liczb po polsku.');
+  rec=new SR();rec.lang='pl-PL';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const s=e.results[i][0].transcript.trim();if(!e.results[i].isFinal){say(`Słyszę: ${s}`);continue}const p=parse(s),f=add(p);say(`Usłyszałem „${s}”. `+(f.length?`Dodano: ${f.join(', ')}.`:p.length?'Już zaznaczone.':'Bez liczby.'))}};
+  rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)){want=false;mic();say('Mikrofon jest tu niedostępny. Otwórz stronę w Chrome albo stukaj liczby.')}};
+  rec.onend=()=>{if(want)setTimeout(()=>{if(want)try{rec.start()}catch{}},250)};
+  try{rec.start()}catch{want=false;mic();say('Nie udało się włączyć mikrofonu.')}};
+function start(d){let s=d?.T?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}if(s?.T){T=s.T;calls=s.calls||[];hist=s.hist||[]}draw()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
