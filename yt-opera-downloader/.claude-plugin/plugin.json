@@ -1,0 +1,8 @@
+{
+  "name": "yt-opera-downloader",
+  "version": "0.5.0",
+  "description": "Pobiera najnowszy film z kanału twórcy YouTube (RSS) albo z podanego linku do folderu yt-opera na macOS. Zapisuje MP4 do 1080p. Wymaga yt-dlp i ffmpeg.",
+  "author": {
+    "name": "Igor"
+  }
+}
